@@ -1746,4 +1746,4 @@ container.chisel.mode.column=Колонна
 container.chisel.mode.row=Ряд
 
 modifier.toolstation.ChiselCarving=Резьба Chisel
-modifier.tooltip.ChiselCarving=Резьба Chisel — ПКМ в воздухе
+modifier.tooltip.ChiselCarving=Резьба Chisel — Красться + ПКМ для открытия меню резьбы

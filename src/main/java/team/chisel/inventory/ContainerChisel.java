@@ -76,6 +76,13 @@ public class ContainerChisel extends Container {
         // the chisel is in
         if (clickedSlot == chiselSlot || (par3 == 2 && par2 == chiselSlot)) return null;
 
+        // Preview slots are not inventory. Only the server knows when a reinforced tool will break.
+        if (tinkers && par1 >= 0 && par1 < InventoryChiselSelection.normalSlots) {
+            if ((par3 == 0 || par3 == 1) && (par2 == 0 || par2 == 1)) {
+                ((SlotChiselSelection) getSlot(par1)).takeTinkersSelection(par4EntityPlayer, par3 == 1);
+            }
+            return null;
+        }
         return super.slotClick(par1, par2, par3, par4EntityPlayer);
     }
 
@@ -103,7 +110,13 @@ public class ContainerChisel extends Container {
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer entity, int slotIdx) {
-        if (tinkers && !canInteractWith(entity)) return null;
+        if (tinkers) {
+            if (!canInteractWith(entity) || slotIdx < 0 || slotIdx >= inventorySlots.size()) return null;
+            if (slotIdx < InventoryChiselSelection.normalSlots) {
+                ((SlotChiselSelection) getSlot(slotIdx)).takeTinkersSelection(entity, true);
+                return null;
+            }
+        }
         ItemStack itemstack = null;
         Slot slot = (Slot) this.inventorySlots.get(slotIdx);
 
@@ -139,11 +152,6 @@ public class ContainerChisel extends Container {
                         slot.onPickupFromSlot(entity, itemstack1);
                         slot.putStack(null);
                     }
-                    return null;
-                }
-                // Selection slots only show previews. They cannot store a partially merged result.
-                if (tinkers && slotIdx < InventoryChiselSelection.normalSlots && itemstack1.stackSize > 0) {
-                    entity.inventory.setItemStack(itemstack1);
                     return null;
                 }
             }

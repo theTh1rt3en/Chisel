@@ -25,6 +25,7 @@ import cpw.mods.fml.common.gameevent.TickEvent.Phase;
 import cpw.mods.fml.common.gameevent.TickEvent.ServerTickEvent;
 import team.chisel.Chisel;
 import team.chisel.carving.Carving;
+import team.chisel.compat.TinkersChisel;
 import team.chisel.utils.General;
 
 public final class ChiselController {
@@ -41,6 +42,7 @@ public final class ChiselController {
 
         @Override
         public void run() {
+            if (TinkersChisel.canUse(stack) && player.openContainer != player.inventoryContainer) return;
             ItemStack current = player.getCurrentEquippedItem();
             if (current != null) {
                 if (ItemStack.areItemStacksEqual(stack, current) && ItemStack.areItemStackTagsEqual(stack, current)) {
@@ -153,6 +155,7 @@ public final class ChiselController {
     @SubscribeEvent
     public void openQueuedGui(ServerTickEvent event) {
         if (event.phase == Phase.END) {
+            TinkersChisel.finishDetails();
             GuiOpen open = openQueue.poll();
             if (open != null) {
                 open.run();
@@ -161,6 +164,11 @@ public final class ChiselController {
     }
 
     public void queueOpenGui(EntityPlayer player, ItemStack stack) {
+        if (TinkersChisel.canUse(stack)) {
+            for (GuiOpen request : openQueue) {
+                if (request.player == player) return;
+            }
+        }
         openQueue.add(new GuiOpen(player, stack));
     }
 
