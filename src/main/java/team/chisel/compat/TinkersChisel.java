@@ -2,6 +2,7 @@ package team.chisel.compat;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
@@ -10,7 +11,10 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.common.util.FakePlayer;
@@ -18,10 +22,12 @@ import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.BlockEvent;
+import net.minecraftforge.event.world.WorldEvent;
 
 import com.cricketcraft.chisel.api.Statistics;
 import com.cricketcraft.chisel.api.carving.ICarvingGroup;
 import com.cricketcraft.chisel.api.carving.ICarvingVariation;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -45,13 +51,14 @@ import team.chisel.network.PacketHandler;
 import team.chisel.network.message.MessageChiselSound;
 import team.chisel.utils.General;
 
-/** Manual carving only. Keep TiC tools out of the Auto Chisel and native multi-block modes. */
+/** Chisel Carving for TiC chisels, including the Auto Chisel. */
 public final class TinkersChisel {
 
     private static final String KEY = "ChiselCarving";
     private static Item tool;
     private static boolean leveling;
     private static final Map<EntityPlayer, PendingDetail> pending = new IdentityHashMap<>();
+    private static final Map<WorldServer, MachinePlayer> machinePlayers = new IdentityHashMap<>();
     private BlockSnapshot cycling;
 
     static void register() {
@@ -78,13 +85,47 @@ public final class TinkersChisel {
     public static int carve(ItemStack stack, EntityPlayer player, int requested) {
         if (player.worldObj.isRemote || !canUse(stack)) return 0;
         if (player.capabilities.isCreativeMode) return requested;
+        return carve(stack, player, requested, false);
+    }
+
+    /** A machine pays for each converted block, but earns at most one XP per batch. */
+    public static int carveInMachine(ItemStack stack, TileEntity machine, int requested) {
+        if (!(machine.getWorldObj() instanceof WorldServer world) || requested <= 0 || !canUse(stack)) return 0;
+        MachinePlayer player = machinePlayers.computeIfAbsent(world, MachinePlayer::new);
+        player.setPosition(machine.xCoord + 0.5, machine.yCoord + 0.5, machine.zCoord + 0.5);
+        return carve(stack, player, requested, true);
+    }
+
+    private static int carve(ItemStack stack, EntityPlayer player, int requested, boolean automated) {
         int completed = 0;
         while (completed < requested && canUse(stack)) {
             if (Configurations.allowChiselDamage) CarvingModifier.damage(stack, player);
-            if (leveling) Iguana.addXp(stack, player);
+            if (leveling && !automated) Iguana.addXp(stack, player);
             completed++;
         }
+        if (leveling && automated && completed > 0) Iguana.addXp(stack, player);
         return completed;
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world instanceof WorldServer) machinePlayers.remove(event.world);
+    }
+
+    private static final class MachinePlayer extends FakePlayer {
+
+        private static final GameProfile PROFILE = new GameProfile(
+            UUID.fromString("c6e5d08e-36ce-4a56-a997-1ddaf28c5913"),
+            "[AutoChisel]");
+
+        private MachinePlayer(WorldServer world) {
+            super(world, PROFILE);
+        }
+
+        @Override
+        public void addChatMessage(IChatComponent message) {
+            // Iguana sends level-up messages, but a machine has no client connection.
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

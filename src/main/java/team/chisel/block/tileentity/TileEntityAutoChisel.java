@@ -21,6 +21,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import team.chisel.Features;
 import team.chisel.carving.Carving;
 import team.chisel.client.GeneralChiselClient;
+import team.chisel.compat.TinkersChisel;
 import team.chisel.init.ChiselItems;
 import team.chisel.network.PacketHandler;
 import team.chisel.network.message.MessageAutoChisel;
@@ -159,6 +160,15 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
                     chiseled.stackSize = hasUpgrade(Upgrade.STACK) ? canBeMade : 1;
 
                     if (canChisel(chiseled)) {
+                        // TiC can break partway through a stack. Only move what the tool finished.
+                        ItemStack tool = inventory[CHISEL];
+                        if (TinkersChisel.canUse(tool)) {
+                            if (base.isItemEqual(chiseled)) return;
+                            chiseled.stackSize = TinkersChisel.carveInMachine(tool, this, chiseled.stackSize);
+                            if (chiseled.stackSize == 0) return;
+                            slotChanged(CHISEL);
+                        }
+
                         // if our output is empty, just use the current result
                         if (output == null) {
                             setInventorySlotContents(OUTPUT, chiseled);
@@ -229,23 +239,26 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
             return false;
         }
 
-        return ((IChiselItem) inventory[CHISEL].getItem())
-            .canChisel(worldObj, inventory[CHISEL], General.getVariation(getTarget()));
+        ItemStack tool = inventory[CHISEL];
+        return tool.getItem() instanceof IChiselItem chisel
+            ? chisel.canChisel(worldObj, tool, General.getVariation(getTarget()))
+            : TinkersChisel.canUse(tool);
     }
 
     private boolean hasChisel() {
-        return inventory[CHISEL] != null && inventory[CHISEL].getItem() instanceof IChiselItem
-            && inventory[CHISEL].stackSize >= 1;
+        return isItemValidForSlot(CHISEL, inventory[CHISEL]) && inventory[CHISEL].stackSize >= 1;
     }
 
-    /** Calls IChiselItem#onChisel() and sends the chisel packet for sound/animation */
+    /** Native chisels pay once per batch. A broken TiC tool stays in its slot for repair. */
     private void chiselItem(int chiseled, ItemStack target) {
         if (!worldObj.isRemote) {
             boolean breakChisel = false;
-            if (((IChiselItem) inventory[CHISEL].getItem())
-                .onChisel(worldObj, inventory[CHISEL], General.getVariation(target))) {
-                inventory[CHISEL].setItemDamage(inventory[CHISEL].getItemDamage() + 1);
-                if (inventory[CHISEL].getItemDamage() >= inventory[CHISEL].getMaxDamage()) {
+            ItemStack tool = inventory[CHISEL];
+            if (!(tool.getItem() instanceof IChiselItem chisel)) {
+                breakChisel = !TinkersChisel.canUse(tool);
+            } else if (chisel.onChisel(worldObj, tool, General.getVariation(target))) {
+                tool.setItemDamage(tool.getItemDamage() + 1);
+                if (tool.getItemDamage() >= tool.getMaxDamage()) {
                     setInventorySlotContents(CHISEL, null);
                     breakChisel = true;
                 }
@@ -377,7 +390,7 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
             case OUTPUT:
                 return false;
             case CHISEL:
-                return itemStack.getItem() instanceof IChiselItem;
+                return itemStack.getItem() instanceof IChiselItem || TinkersChisel.canUse(itemStack);
             default:
                 return Features.AUTO_CHISEL_UPGRADES.enabled() && itemStack.getItem() == ChiselItems.upgrade
                     && Upgrade.VALUES[slot - MIN_UPGRADE].ordinal() == itemStack.getItemDamage();
@@ -386,7 +399,8 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
 
     @Override
     public boolean canInsertItem(int slot, ItemStack itemStack, int side) {
-        return hasUpgrade(Upgrade.AUTOMATION) && (slot == BASE || slot == TARGET || slot == CHISEL);
+        return hasUpgrade(Upgrade.AUTOMATION)
+            && (slot == BASE || slot == TARGET || (slot == CHISEL && isItemValidForSlot(slot, itemStack)));
     }
 
     @Override
