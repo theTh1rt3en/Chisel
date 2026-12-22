@@ -98,48 +98,56 @@ public final class ChiselController {
                 return;
             }
 
-            List<ICarvingVariation> list = group.getVariations();
-
-            main: for (ItemStack stack : OreDictionary.getOres(group.getOreName())) {
-                ICarvingVariation v = General.getVariation(stack);
-                for (ICarvingVariation check : list) {
-                    if (check.getBlock() == v.getBlock() && check.getBlockMeta() == v.getBlockMeta()) {
-                        continue main;
-                    }
-                }
-                list.add(General.getVariation(stack));
-            }
-
-            ICarvingVariation[] variations = list.toArray(new ICarvingVariation[] {});
-
             if (chisel.canChiselBlock(event.world, event.entityPlayer, x, y, z, block, metadata)) {
                 ItemStack target = General.getChiselTarget(held);
                 IChiselMode mode = General.getChiselMode(held);
                 ForgeDirection sideHit = ForgeDirection.VALID_DIRECTIONS[event.face];
 
                 if (target != null) {
-                    for (ICarvingVariation v : variations) {
+                    for (ICarvingVariation v : worldVariations(group)) {
                         if (v.getBlock() == Block.getBlockFromItem(target.getItem())
                             && v.getBlockMeta() == target.getItemDamage()) {
                             mode.chiselAll(event.entityPlayer, event.world, x, y, z, sideHit, v);
                         }
                     }
                 } else {
-                    int idx = 0;
-                    for (int i = 0; i < variations.length; i++) {
-                        ICarvingVariation v = variations[i];
-                        if (v.getBlock() == block && v.getBlockMeta() == metadata) {
-                            idx = i + variations.length + (shifting ? -1 : 1);
-                            idx %= variations.length;
-                        }
-                    }
-
-                    ICarvingVariation newVar = variations[idx];
+                    ICarvingVariation newVar = getAdjacentVariation(group, block, metadata, shifting);
+                    if (newVar == null) return;
                     mode.chiselAll(event.entityPlayer, event.world, x, y, z, sideHit, newVar);
                     event.entityPlayer.inventory.currentItem = slot;
                 }
             }
         }
+    }
+
+    // The order in the world uses block metadata. The inventory can have different item metadata.
+    private static List<ICarvingVariation> worldVariations(ICarvingGroup group) {
+        List<ICarvingVariation> list = group.getVariations();
+        if (group.getOreName() == null) return list;
+
+        main: for (ItemStack stack : OreDictionary.getOres(group.getOreName())) {
+            ICarvingVariation v = General.getVariation(stack);
+            for (ICarvingVariation check : list) {
+                if (check.getBlock() == v.getBlock() && check.getBlockMeta() == v.getBlockMeta()) {
+                    continue main;
+                }
+            }
+            list.add(v);
+        }
+        return list;
+    }
+
+    public static ICarvingVariation getAdjacentVariation(ICarvingGroup group, Block block, int metadata,
+        boolean backwards) {
+        List<ICarvingVariation> list = worldVariations(group);
+        if (list.isEmpty()) return null;
+        for (int i = list.size() - 1; i >= 0; --i) {
+            ICarvingVariation v = list.get(i);
+            if (v.getBlock() == block && v.getBlockMeta() == metadata) {
+                return list.get((i + list.size() + (backwards ? -1 : 1)) % list.size());
+            }
+        }
+        return list.get(0);
     }
 
     // This still shows the block being broken, but it's better than nothing

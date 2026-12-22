@@ -3210,4 +3210,4 @@ tile.hadaline.9.desc=Charged Hadaline Plating
 tile.hadaline.10.desc=Chiseled Hadaline Bricks
 
 modifier.toolstation.ChiselCarving=Chisel Carving
-modifier.tooltip.ChiselCarving=Chisel Carving - Sneak + Right-click to open the carving menu
+modifier.tooltip.ChiselCarving=Chisel Carving - LMB next, Sneak + LMB previous, Sneak + RMB menu
