@@ -7,6 +7,7 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import com.cricketcraft.chisel.api.CarvingTool;
 import com.cricketcraft.chisel.api.carving.ICarvingRegistry;
 
 import team.chisel.carving.Carving;
@@ -20,6 +21,7 @@ public class ContainerChisel extends Container {
     int chiselSlot;
     public ItemStack chisel;
     public boolean finished;
+    final boolean externalTool;
     public ICarvingRegistry carving;
 
     public ContainerChisel(InventoryPlayer inventoryplayer, InventoryChiselSelection inv) {
@@ -52,7 +54,8 @@ public class ContainerChisel extends Container {
         }
 
         chisel = inventoryplayer.getCurrentItem();
-        if (chisel != null && chisel.stackTagCompound != null) {
+        externalTool = CarvingTool.canUse(chisel);
+        if (!externalTool && chisel != null && chisel.stackTagCompound != null) {
             ItemStack stack = ItemStack.loadItemStackFromNBT(chisel.stackTagCompound.getCompoundTag("chiselTarget"));
             inventory.setInventorySlotContents(InventoryChiselSelection.normalSlots, stack);
         }
@@ -65,6 +68,7 @@ public class ContainerChisel extends Container {
 
     @Override
     public ItemStack slotClick(int par1, int par2, int par3, EntityPlayer par4EntityPlayer) {
+        if (externalTool && !canInteractWith(par4EntityPlayer)) return null;
         // we need to subtract away all the other slots
         int clickedSlot = par1 - inventory.getSizeInventory() - 27;
 
@@ -72,22 +76,47 @@ public class ContainerChisel extends Container {
         // the chisel is in
         if (clickedSlot == chiselSlot || (par3 == 2 && par2 == chiselSlot)) return null;
 
+        // Preview slots are not inventory. Only the server knows when a reinforced tool will break.
+        if (externalTool && par1 >= 0 && par1 < InventoryChiselSelection.normalSlots) {
+            if ((par3 == 0 || par3 == 1) && (par2 == 0 || par2 == 1)) {
+                ((SlotChiselSelection) getSlot(par1)).takeSelection(par4EntityPlayer, par3 == 1);
+            }
+            return null;
+        }
         return super.slotClick(par1, par2, par3, par4EntityPlayer);
     }
 
     @Override
     public void onContainerClosed(EntityPlayer entityplayer) {
+        // An external tool owns its NBT. Return the unused input on close.
+        if (externalTool && !entityplayer.worldObj.isRemote) {
+            ItemStack remaining = inventory.getStackInSlotOnClosing(InventoryChiselSelection.normalSlots);
+            if (remaining != null && !entityplayer.inventory.addItemStackToInventory(remaining)) {
+                entityplayer.dropPlayerItemWithRandomChoice(remaining, false);
+            }
+        }
         inventory.clearItems();
         super.onContainerClosed(entityplayer);
     }
 
     @Override
     public boolean canInteractWith(EntityPlayer entityplayer) {
-        return inventory.isUseableByPlayer(entityplayer);
+        if (!externalTool) return inventory.isUseableByPlayer(entityplayer);
+        ItemStack held = entityplayer.getCurrentEquippedItem();
+        return entityplayer.inventory == playerInventory && playerInventory.currentItem == chiselSlot
+            && (entityplayer.worldObj.isRemote || held == chisel)
+            && CarvingTool.canUse(held);
     }
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer entity, int slotIdx) {
+        if (externalTool) {
+            if (!canInteractWith(entity) || slotIdx < 0 || slotIdx >= inventorySlots.size()) return null;
+            if (slotIdx < InventoryChiselSelection.normalSlots) {
+                ((SlotChiselSelection) getSlot(slotIdx)).takeSelection(entity, true);
+                return null;
+            }
+        }
         ItemStack itemstack = null;
         Slot slot = (Slot) this.inventorySlots.get(slotIdx);
 
@@ -160,6 +189,7 @@ public class ContainerChisel extends Container {
     }
 
     public void onChiselSlotChanged() {
+        if (externalTool) return;
         ItemStack stack = playerInventory.getStackInSlot(chiselSlot);
         if (stack == null || !stack.isItemEqual(chisel)) finished = true;
 

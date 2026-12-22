@@ -14,6 +14,7 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
+import com.cricketcraft.chisel.api.CarvingTool;
 import com.cricketcraft.chisel.api.IAdvancedChisel;
 import com.cricketcraft.chisel.api.IChiselItem;
 import com.cricketcraft.chisel.api.carving.IChiselMode;
@@ -68,7 +69,7 @@ public class GuiChisel extends GuiContainer {
     @SuppressWarnings("unchecked")
     public void initGui() {
         super.initGui();
-        currentMode = General.getChiselMode(container.chisel);
+        if (!CarvingTool.canUse(container.chisel)) currentMode = General.getChiselMode(container.chisel);
 
         if (showMode()) {
             buttonList.add(new GuiButtonChiselMode(0, guiLeft + 12, guiTop + 132, this));
@@ -83,7 +84,7 @@ public class GuiChisel extends GuiContainer {
     public void updateScreen() {
         super.updateScreen();
         final ItemStack held = player.getCurrentEquippedItem();
-        if (held == null || !(held.getItem() instanceof IChiselItem)) {
+        if (held == null || (!(held.getItem() instanceof IChiselItem) && !CarvingTool.canUse(held))) {
             mc.displayGuiScreen(null);
         }
     }

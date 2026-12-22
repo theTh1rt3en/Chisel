@@ -9,6 +9,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemTool;
 
+import com.cricketcraft.chisel.api.CarvingTool;
 import com.cricketcraft.chisel.api.IChiselItem;
 
 import team.chisel.item.chisel.ItemChisel;
@@ -134,8 +135,12 @@ public class InventoryChiselSelection implements IInventory {
 
         if (Block.getBlockFromItem(item) == null) return;
 
-        if (!((IChiselItem) chisel.getItem())
-            .canChisel(container.playerInventory.player.worldObj, chisel, General.getVariation(chiseledItem))) return;
+        if (container.externalTool) {
+            if (!CarvingTool.canUse(chisel)) return;
+        } else if (chisel == null || !(chisel.getItem() instanceof IChiselItem)
+            || !((IChiselItem) chisel.getItem())
+                .canChisel(container.playerInventory.player.worldObj, chisel, General.getVariation(chiseledItem)))
+            return;
 
         List<ItemStack> list = container.carving.getItemsForChiseling(chiseledItem);
         maxScroll = list.size();

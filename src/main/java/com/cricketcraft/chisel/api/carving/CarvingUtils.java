@@ -11,6 +11,12 @@ import com.google.common.collect.Lists;
 
 public class CarvingUtils {
 
+    public static ItemStack getChiselTarget(ItemStack chisel) {
+        return chisel.hasTagCompound()
+            ? ItemStack.loadItemStackFromNBT(chisel.stackTagCompound.getCompoundTag("chiselTarget"))
+            : null;
+    }
+
     /**
      * A simple way to compare two {@link ICarvingVariation} objects based on the {@link ICarvingVariation#getOrder()
      * getOrder()} method.

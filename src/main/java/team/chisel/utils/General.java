@@ -106,9 +106,7 @@ public class General {
     }
 
     public static ItemStack getChiselTarget(ItemStack chisel) {
-        return chisel.hasTagCompound()
-            ? ItemStack.loadItemStackFromNBT(chisel.stackTagCompound.getCompoundTag("chiselTarget"))
-            : null;
+        return CarvingUtils.getChiselTarget(chisel);
     }
 
     public static final String[] sGNames = new String[] { "White", "Orange", "Magenta", "Light Blue", "Yellow", "Lime",
