@@ -1,6 +1,7 @@
 // Add your dependencies here
 
 dependencies {
+    compileOnly("com.github.GTNewHorizons:TinkersConstruct:1.14.126-GTNH:dev") { transitive = false }
     implementation("com.github.GTNewHorizons:CodeChickenCore:1.4.12:dev")
     implementation("com.github.GTNewHorizons:NotEnoughItems:2.8.84-GTNH:dev")
     implementation("com.github.GTNewHorizons:ForgeMultipart:1.7.3:dev")

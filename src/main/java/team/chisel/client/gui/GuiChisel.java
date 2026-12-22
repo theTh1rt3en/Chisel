@@ -21,6 +21,7 @@ import com.cricketcraft.chisel.api.carving.IChiselMode;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import team.chisel.client.gui.widgets.GuiButtonChiselMode;
+import team.chisel.compat.TinkersChisel;
 import team.chisel.inventory.ContainerChisel;
 import team.chisel.inventory.InventoryChiselSelection;
 import team.chisel.inventory.SlotChiselInput;
@@ -68,7 +69,7 @@ public class GuiChisel extends GuiContainer {
     @SuppressWarnings("unchecked")
     public void initGui() {
         super.initGui();
-        currentMode = General.getChiselMode(container.chisel);
+        if (!TinkersChisel.canUse(container.chisel)) currentMode = General.getChiselMode(container.chisel);
 
         if (showMode()) {
             buttonList.add(new GuiButtonChiselMode(0, guiLeft + 12, guiTop + 132, this));
@@ -83,7 +84,7 @@ public class GuiChisel extends GuiContainer {
     public void updateScreen() {
         super.updateScreen();
         final ItemStack held = player.getCurrentEquippedItem();
-        if (held == null || !(held.getItem() instanceof IChiselItem)) {
+        if (held == null || (!(held.getItem() instanceof IChiselItem) && !TinkersChisel.canUse(held))) {
             mc.displayGuiScreen(null);
         }
     }

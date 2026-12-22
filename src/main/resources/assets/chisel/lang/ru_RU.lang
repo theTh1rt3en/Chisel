@@ -1744,3 +1744,6 @@ container.chisel.mode.single=Одиночный
 container.chisel.mode.panel=Панель
 container.chisel.mode.column=Колонна
 container.chisel.mode.row=Ряд
+
+modifier.toolstation.ChiselCarving=Резьба Chisel
+modifier.tooltip.ChiselCarving=Резьба Chisel — ПКМ в воздухе

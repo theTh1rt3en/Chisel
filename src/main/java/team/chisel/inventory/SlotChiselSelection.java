@@ -10,6 +10,7 @@ import com.cricketcraft.chisel.api.IChiselItem;
 import com.cricketcraft.chisel.api.Statistics;
 
 import team.chisel.carving.Carving;
+import team.chisel.compat.TinkersChisel;
 import team.chisel.utils.General;
 import team.chisel.utils.GeneralClient;
 
@@ -62,13 +63,15 @@ public class SlotChiselSelection extends Slot {
 
         selInventory.updateItems();
 
-        if (((IChiselItem) container.chisel.getItem())
+        if (container.tinkers) {
+            TinkersChisel.damage(container.chisel, player);
+        } else if (((IChiselItem) container.chisel.getItem())
             .onChisel(player.worldObj, container.chisel, General.getVariation(crafted))) {
-            container.chisel.damageItem(1, player);
-            if (container.chisel.stackSize <= 0) {
-                player.setCurrentItemOrArmor(0, null);
+                container.chisel.damageItem(1, player);
+                if (container.chisel.stackSize <= 0) {
+                    player.setCurrentItemOrArmor(0, null);
+                }
             }
-        }
 
         if (player.worldObj.isRemote) {
             String sound = Carving.chisel.getVariationSound(crafted.getItem(), crafted.getItemDamage());

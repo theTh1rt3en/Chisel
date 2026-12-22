@@ -38,6 +38,10 @@ public class Compatibility {
 
     public static void init(FMLPostInitializationEvent event) {
 
+        if (Loader.isModLoaded("TConstruct")) {
+            TinkersChisel.register();
+        }
+
         /* Proj Red */
         addSupport("ProjRed|Exploration", "projectred.exploration.stone", "marble", 0, 99);
         addSupport("ProjRed|Exploration", "projectred.exploration.stone", "marble", 1, 99);

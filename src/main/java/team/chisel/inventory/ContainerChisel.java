@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import com.cricketcraft.chisel.api.carving.ICarvingRegistry;
 
 import team.chisel.carving.Carving;
+import team.chisel.compat.TinkersChisel;
 import team.chisel.item.chisel.ItemChisel;
 import team.chisel.utils.General;
 
@@ -20,6 +21,7 @@ public class ContainerChisel extends Container {
     int chiselSlot;
     public ItemStack chisel;
     public boolean finished;
+    final boolean tinkers;
     public ICarvingRegistry carving;
 
     public ContainerChisel(InventoryPlayer inventoryplayer, InventoryChiselSelection inv) {
@@ -52,7 +54,8 @@ public class ContainerChisel extends Container {
         }
 
         chisel = inventoryplayer.getCurrentItem();
-        if (chisel != null && chisel.stackTagCompound != null) {
+        tinkers = TinkersChisel.canUse(chisel);
+        if (!tinkers && chisel != null && chisel.stackTagCompound != null) {
             ItemStack stack = ItemStack.loadItemStackFromNBT(chisel.stackTagCompound.getCompoundTag("chiselTarget"));
             inventory.setInventorySlotContents(InventoryChiselSelection.normalSlots, stack);
         }
@@ -65,6 +68,7 @@ public class ContainerChisel extends Container {
 
     @Override
     public ItemStack slotClick(int par1, int par2, int par3, EntityPlayer par4EntityPlayer) {
+        if (tinkers && !canInteractWith(par4EntityPlayer)) return null;
         // we need to subtract away all the other slots
         int clickedSlot = par1 - inventory.getSizeInventory() - 27;
 
@@ -77,17 +81,29 @@ public class ContainerChisel extends Container {
 
     @Override
     public void onContainerClosed(EntityPlayer entityplayer) {
+        // TiC owns its NBT. Never store real items in the tool when it is modified or repaired.
+        if (tinkers && !entityplayer.worldObj.isRemote) {
+            ItemStack remaining = inventory.getStackInSlotOnClosing(InventoryChiselSelection.normalSlots);
+            if (remaining != null && !entityplayer.inventory.addItemStackToInventory(remaining)) {
+                entityplayer.dropPlayerItemWithRandomChoice(remaining, false);
+            }
+        }
         inventory.clearItems();
         super.onContainerClosed(entityplayer);
     }
 
     @Override
     public boolean canInteractWith(EntityPlayer entityplayer) {
-        return inventory.isUseableByPlayer(entityplayer);
+        if (!tinkers) return inventory.isUseableByPlayer(entityplayer);
+        ItemStack held = entityplayer.getCurrentEquippedItem();
+        return entityplayer.inventory == playerInventory && playerInventory.currentItem == chiselSlot
+            && (entityplayer.worldObj.isRemote || held == chisel)
+            && TinkersChisel.canUse(held);
     }
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer entity, int slotIdx) {
+        if (tinkers && !canInteractWith(entity)) return null;
         ItemStack itemstack = null;
         Slot slot = (Slot) this.inventorySlots.get(slotIdx);
 
@@ -125,6 +141,11 @@ public class ContainerChisel extends Container {
                     }
                     return null;
                 }
+                // Selection slots only show previews. They cannot store a partially merged result.
+                if (tinkers && slotIdx < InventoryChiselSelection.normalSlots && itemstack1.stackSize > 0) {
+                    entity.inventory.setItemStack(itemstack1);
+                    return null;
+                }
             }
             slot.onSlotChange(itemstack1, itemstack);
 
@@ -160,6 +181,7 @@ public class ContainerChisel extends Container {
     }
 
     public void onChiselSlotChanged() {
+        if (tinkers) return;
         ItemStack stack = playerInventory.getStackInSlot(chiselSlot);
         if (stack == null || !stack.isItemEqual(chisel)) finished = true;
 

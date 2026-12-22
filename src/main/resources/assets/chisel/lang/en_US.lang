@@ -3208,3 +3208,6 @@ tile.hadaline.7.desc=Charged Hadaline Tiles
 tile.hadaline.8.desc=Hadaline Plating
 tile.hadaline.9.desc=Charged Hadaline Plating
 tile.hadaline.10.desc=Chiseled Hadaline Bricks
+
+modifier.toolstation.ChiselCarving=Chisel Carving
+modifier.tooltip.ChiselCarving=Chisel Carving - Right-click in air
