@@ -125,10 +125,9 @@ public class InventoryChiselSelection implements IInventory {
         ItemStack chiseledItem = inventory[normalSlots];
         clearItems();
 
-        if (chiseledItem == null) {
-            container.onChiselSlotChanged();
-            return;
-        }
+        // Persist even a partial input before a broken tool stops offering variations.
+        if (container.externalTool || chiseledItem == null) container.onChiselSlotChanged();
+        if (chiseledItem == null) return;
 
         Item item = chiseledItem.getItem();
         if (item == null) return;
@@ -156,7 +155,7 @@ public class InventoryChiselSelection implements IInventory {
             }
         }
 
-        container.onChiselSlotChanged();
+        if (!container.externalTool) container.onChiselSlotChanged();
     }
 
     @Override

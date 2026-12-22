@@ -10,7 +10,7 @@ import net.minecraft.item.ItemStack;
 
 /**
  * An adapter for tools which can carve only on certain stacks, manage their own durability
- * and keep their own NBT. The menu returns unused input on close. A broken tool stays in its slot.
+ * and keep their own NBT. By default the menu returns unused input on close.
  * Existing {@link IChiselItem} implementations keep their normal behavior.
  */
 public abstract class CarvingTool {
@@ -40,6 +40,14 @@ public abstract class CarvingTool {
 
     public static boolean canUse(ItemStack stack) {
         return find(stack) != null;
+    }
+
+    /**
+     * Opt into Chisel's chiselTarget tag. The input stays in the tool and selects the
+     * matching world variation on left click. Other adapters keep their original behavior.
+     */
+    public boolean storesInput() {
+        return false;
     }
 
     /** Both predicates must be side-effect free. */

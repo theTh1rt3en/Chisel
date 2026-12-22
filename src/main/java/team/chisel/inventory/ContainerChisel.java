@@ -22,6 +22,7 @@ public class ContainerChisel extends Container {
     public ItemStack chisel;
     public boolean finished;
     final boolean externalTool;
+    private final boolean storesInput;
     public ICarvingRegistry carving;
 
     public ContainerChisel(InventoryPlayer inventoryplayer, InventoryChiselSelection inv) {
@@ -54,10 +55,11 @@ public class ContainerChisel extends Container {
         }
 
         chisel = inventoryplayer.getCurrentItem();
-        externalTool = CarvingTool.canUse(chisel);
-        if (!externalTool && chisel != null && chisel.stackTagCompound != null) {
-            ItemStack stack = ItemStack.loadItemStackFromNBT(chisel.stackTagCompound.getCompoundTag("chiselTarget"));
-            inventory.setInventorySlotContents(InventoryChiselSelection.normalSlots, stack);
+        CarvingTool tool = CarvingTool.find(chisel);
+        externalTool = tool != null;
+        storesInput = externalTool && tool.storesInput();
+        if ((!externalTool || storesInput) && chisel != null && chisel.hasTagCompound()) {
+            inventory.setInventorySlotContents(InventoryChiselSelection.normalSlots, General.getChiselTarget(chisel));
         }
 
         Item item = General.getItem(chisel);
@@ -83,16 +85,27 @@ public class ContainerChisel extends Container {
             }
             return null;
         }
-        return super.slotClick(par1, par2, par3, par4EntityPlayer);
+        ItemStack result = super.slotClick(par1, par2, par3, par4EntityPlayer);
+        // Vanilla suppresses hotbar updates after an accepted click. Send the tool's NBT first.
+        if (storesInput && !par4EntityPlayer.worldObj.isRemote) detectAndSendChanges();
+        return result;
     }
 
     @Override
     public void onContainerClosed(EntityPlayer entityplayer) {
-        // An external tool owns its NBT. Return the unused input on close.
-        if (externalTool && !entityplayer.worldObj.isRemote) {
+        if (externalTool) {
+            finished = true;
+            // A stored input already belongs to the tool, even if it moved or was dropped.
+            // If it just broke in this menu, release the remainder before returning it.
             ItemStack remaining = inventory.getStackInSlotOnClosing(InventoryChiselSelection.normalSlots);
-            if (remaining != null && !entityplayer.inventory.addItemStackToInventory(remaining)) {
-                entityplayer.dropPlayerItemWithRandomChoice(remaining, false);
+            if (!entityplayer.worldObj.isRemote && remaining != null
+                && (!storesInput
+                    || (playerInventory.getStackInSlot(chiselSlot) == chisel && !CarvingTool.canUse(chisel)))) {
+                if (storesInput) chisel.getTagCompound()
+                    .removeTag("chiselTarget");
+                if (!entityplayer.inventory.addItemStackToInventory(remaining)) {
+                    entityplayer.dropPlayerItemWithRandomChoice(remaining, false);
+                }
             }
         }
         inventory.clearItems();
@@ -103,7 +116,8 @@ public class ContainerChisel extends Container {
     public boolean canInteractWith(EntityPlayer entityplayer) {
         if (!externalTool) return inventory.isUseableByPlayer(entityplayer);
         ItemStack held = entityplayer.getCurrentEquippedItem();
-        return entityplayer.inventory == playerInventory && playerInventory.currentItem == chiselSlot
+        return !finished && entityplayer.inventory == playerInventory
+            && playerInventory.currentItem == chiselSlot
             && (entityplayer.worldObj.isRemote || held == chisel)
             && CarvingTool.canUse(held);
     }
@@ -189,8 +203,15 @@ public class ContainerChisel extends Container {
     }
 
     public void onChiselSlotChanged() {
-        if (externalTool) return;
         ItemStack stack = playerInventory.getStackInSlot(chiselSlot);
+        if (externalTool) {
+            if (!storesInput || finished || stack != chisel || playerInventory.player.worldObj.isRemote) return;
+            ItemStack input = inventory.getStackInSpecialSlot();
+            if (input == null || input.stackSize <= 0) chisel.getTagCompound()
+                .removeTag("chiselTarget");
+            else General.setChiselTarget(chisel, input);
+            return;
+        }
         if (stack == null || !stack.isItemEqual(chisel)) finished = true;
 
         if (finished) return;

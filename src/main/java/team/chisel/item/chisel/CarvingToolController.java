@@ -24,6 +24,7 @@ import team.chisel.carving.Carving;
 import team.chisel.config.Configurations;
 import team.chisel.network.PacketHandler;
 import team.chisel.network.message.MessageChiselSound;
+import team.chisel.utils.General;
 
 /** World interactions for registered carving tools. */
 public final class CarvingToolController {
@@ -67,7 +68,12 @@ public final class CarvingToolController {
             || before.getBlockHardness(world, x, y, z) < 0) return;
         ICarvingGroup group = Carving.chisel.getGroup(before, meta);
         if (group == null) return;
-        ICarvingVariation variation = ChiselController.getAdjacentVariation(group, before, meta, player.isSneaking());
+        ItemStack target = tool.storesInput() ? General.getChiselTarget(held) : null;
+        // A selected pattern locks the tool to that variation. Never cycle or mine on a mismatch.
+        if (target != null) event.setCanceled(true);
+        ICarvingVariation variation = target == null
+            ? ChiselController.getAdjacentVariation(group, before, meta, player.isSneaking())
+            : ChiselController.getTargetVariation(group, target);
         if (variation == null) return;
         Block after = variation.getBlock();
         int next = variation.getBlockMeta();

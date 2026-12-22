@@ -138,6 +138,14 @@ public final class ChiselController {
         return list;
     }
 
+    static ICarvingVariation getTargetVariation(ICarvingGroup group, ItemStack target) {
+        Block block = Block.getBlockFromItem(target.getItem());
+        for (ICarvingVariation variation : worldVariations(group)) {
+            if (variation.getBlock() == block && variation.getItemMeta() == target.getItemDamage()) return variation;
+        }
+        return null;
+    }
+
     public static ICarvingVariation getAdjacentVariation(ICarvingGroup group, Block block, int metadata,
         boolean backwards) {
         List<ICarvingVariation> list = worldVariations(group);
